@@ -8,7 +8,7 @@ FF, SRC, MUSIC, WHOOSH, DST, TMPV = sys.argv[1:7]
 W, H, FPS, SR = 1080, 1920, 30, 44100
 CUT_A, B0, XF = 1450, 1510, 9          # último fotograma del sitio C27Tech, primer fotograma limpio del cierre, fundido
 DROP = B0 - CUT_A                      # fotogramas que se quitan
-T_VOZ = 46.2                           # fin de "Escríbenos"
+T_VOZ = 47.15                          # punto de empalme: "Escríbenos" termina en 46.6 s (medido); el audio original se conserva hasta 47.0 s
 WH1 = 46.23                            # whoosh de entrada a la escena C27Tech (ya existía)
 
 def dec_audio(path, extra=()):
@@ -65,19 +65,19 @@ s_out = int(0.6 * SR); env[s_out:] = np.linspace(1, 0, len(wh) - s_out); wh = wh
 def ls_gain(t0, t1):
     a = mus[int(t0 * SR):int(t1 * SR)]; b = orig[int(t0 * SR):int(t1 * SR)]
     return float((a * b).sum() / (a * a).sum())
-g_duck = ls_gain(45.0, 46.1)
+g_duck = ls_gain(46.95, 47.15)        # volumen de la música justo en el empalme
 g_full = ls_gain(47.5, 48.7) * 0.7    # -3 dB: entrada más suave en el cierre
-print("ganancia música: bajo voz %.3f  sola %.3f" % (g_duck, g_full))
+print("ganancia música: empalme %.3f  sola %.3f" % (g_duck, g_full))
 NS = int(round(TOT2 * SR))
 t = np.arange(NS) / SR
 g = np.full(NS, g_full)
-r0, r1 = T_VOZ - 0.2, T_VOZ + 1.3     # subida gradual y sin hueco tras la voz
+r0, r1 = T_VOZ - 0.15, T_VOZ + 0.8    # sube gradual desde el nivel del empalme
 g[t < r0] = g_duck
 m = (t >= r0) & (t < r1); x = (t[m] - r0) / (r1 - r0); g[m] = g_duck + (g_full - g_duck) * x
 fo = TOT2 - 2.5; m = t >= fo; g[m] *= np.clip(1 - (t[m] - fo) / 2.5, 0, 1)
 new = mus[:NS] * g[:, None]
 kw = g_full * 0.7 / 0.55
-for tw, vol in ((WH1, 1.0), (CUT_A / FPS - 0.25, 0.6)):
+for tw, vol in ((CUT_A / FPS - 0.25, 0.6),):   # el whoosh de entrada ya está en el audio original
     i0 = int(tw * SR); seg = wh[: NS - i0]; new[i0:i0 + len(seg)] += seg * kw * vol
 out = new.copy()
 cf0, cf1 = int((T_VOZ - 0.15) * SR), int((T_VOZ + 0.15) * SR)
